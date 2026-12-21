@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order Service FR — учёт заказов и услуг</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="brand-mark">OS</div>
+      <div class="brand-text">
+        <span class="brand-title">Order Service <b>FR</b></span>
+        <span class="brand-sub">Ленинградская станица</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="mainNav">
+      <button class="nav-btn active" data-view="catalog">Услуги</button>
+      <button class="nav-btn" data-view="orders">Заказы</button>
+      <button class="nav-btn" data-view="about">О нас</button>
+      <button class="nav-btn role-only manager admin" data-view="analytics">Аналитика</button>
+      <button class="nav-btn role-only admin" data-view="admin">Админ-панель</button>
+    </nav>
+
+    <div class="top-actions">
+      <button id="themeToggle" class="icon-btn" title="Сменить тему" aria-label="Сменить тему">
+        <span id="themeIcon">🌙</span>
+      </button>
+
+      <div class="profile-chip glass" id="profileChip">
+        <div class="avatar" id="profileAvatar">К</div>
+        <div class="profile-meta">
+          <span class="profile-role" id="profileRole">Клиент</span>
+          <span class="profile-name" id="profileName">Гость</span>
+        </div>
+        <button class="btn-small" id="authActionBtn">Войти</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- КАТАЛОГ УСЛУГ -->
+    <section class="view active" id="view-catalog">
+      <div class="hero glass">
+        <div>
+          <span class="eyebrow">Сервисный центр · Ленинградская</span>
+          <h1>Заказ услуг и ремонт оборудования без лишних звонков</h1>
+          <p>Выберите готовую услугу с фиксированной ценой или опишите свою задачу — мастер уточнит стоимость и приступит к работе.</p>
+          <div class="hero-actions">
+            <button class="btn-primary" id="goCreateOrder">Оформить заказ</button>
+            <button class="btn-ghost" data-open-about>Подробнее о нас</button>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <div class="stat glass"><b id="statServices">0</b><span>услуг в каталоге</span></div>
+          <div class="stat glass"><b>24/7</b><span>приём заявок</span></div>
+          <div class="stat glass"><b>FR</b><span>локальный район</span></div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>Каталог услуг</h2>
+        <div class="search-wrap">
+          <input id="serviceSearch" class="input" placeholder="Поиск услуги..." />
+        </div>
+      </div>
+
+      <div class="grid cards" id="servicesGrid"></div>
+
+      <div class="glass custom-callout" id="customRequestBlock">
+        <div>
+          <h3>Не нашли нужную услугу?</h3>
+          <p>Опишите проблему своими словами. Заявка получит индивидуальный ID, статус и пометку «Цена уточняется».</p>
+        </div>
+        <button class="btn-primary" id="openCustomOrder">Описать проблему</button>
+      </div>
+    </section>
+
+    <!-- ЗАКАЗЫ -->
+    <section class="view" id="view-orders">
+      <div class="section-head">
+        <h2 id="ordersTitle">Мои заказы</h2>
+        <div class="orders-controls" id="ordersControls">
+          <input id="orderSearch" class="input" placeholder="Поиск по ID, клиенту, услуге..." />
+          <select id="orderStatusFilter" class="input">
+            <option value="">Все статусы</option>
+            <option>Новый</option>
+            <option>Уточнение цены</option>
+            <option>В работе</option>
+            <option>Выполнен</option>
+            <option>Отменён</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="ordersEmpty" class="empty glass hidden">
+        <p>Заказов пока нет.</p>
+        <button class="btn-primary" id="emptyGoCatalog">Перейти к услугам</button>
+      </div>
+
+      <div class="orders-list" id="ordersList"></div>
+    </section>
+
+    <!-- О НАС -->
+    <section class="view" id="view-about">
+      <div class="glass about-card">
+        <span class="eyebrow">О компании</span>
+        <h2>Order Service FR</h2>
+        <p>Локальный сервисный центр в <b>Ленинградской станице</b>, специализирующийся на ремонте и обслуживании оборудования, настройке техники и выполнении выездных сервисных работ для жителей района и организаций.</p>
+        <div class="about-grid">
+          <div class="about-item glass">
+            <h3>Район работы</h3>
+            <p>Ленинградская станица и прилегающие поселения Ленинградского района.</p>
+          </div>
+          <div class="about-item glass">
+            <h3>Как работаем</h3>
+            <p>Заявка получает индивидуальный ID, статус отслеживается в личном кабинете, цена фиксируется в каталоге или уточняется мастером.</p>
+          </div>
+          <div class="about-item glass">
+            <h3>Контакты</h3>
+            <p>Email: <a href="mailto:frighty666@gmail.com">frighty666@gmail.com</a><br />Режим приёма заявок: ежедневно 08:00–20:00</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- АНАЛИТИКА (Менеджер / Админ) -->
+    <section class="view" id="view-analytics">
+      <div class="section-head"><h2>Аналитика и отчётность</h2></div>
+      <div class="stats-row" id="analyticsCards"></div>
+      <div class="glass table-wrap">
+        <h3>Сводка по статусам и исполнителям</h3>
+        <div id="analyticsBreakdown"></div>
+      </div>
+    </section>
+
+    <!-- АДМИН-ПАНЕЛЬ -->
+    <section class="view" id="view-admin">
+      <div class="section-head"><h2>Администрирование</h2></div>
+
+      <div class="admin-grid">
+        <div class="glass admin-card">
+          <h3>Пользователи системы</h3>
+          <div id="usersList" class="users-list"></div>
+        </div>
+
+        <div class="glass admin-card">
+          <h3>Управление услугами</h3>
+          <form id="adminServiceForm" class="form-grid">
+            <input id="asName" class="input" placeholder="Название услуги" required />
+            <input id="asPrice" class="input" type="number" step="0.01" min="0" placeholder="Цена, ₽" required />
+            <input id="asCategory" class="input" placeholder="Категория (например, Ремонт)" />
+            <input id="asDesc" class="input" placeholder="Описание" />
+            <button class="btn-primary" type="submit">Добавить услугу</button>
+          </form>
+          <div id="adminServicesList" class="mini-list"></div>
+        </div>
+
+        <div class="glass admin-card">
+          <h3>Резервное копирование и синхронизация</h3>
+          <p class="muted">Данные хранятся локально и синхронизируются между окнами. Для сети используйте локальный сервер или экспорт/импорт JSON.</p>
+          <div class="row-actions">
+            <button class="btn-primary" id="backupBtn">Экспорт JSON</button>
+            <button class="btn-ghost" id="restoreBtn">Импорт JSON</button>
+            <input type="file" id="restoreInput" accept=".json" hidden />
+            <button class="btn-danger" id="resetDemoBtn">Сброс к демо-данным</button>
+          </div>
+        </div>
+
+        <div class="glass admin-card span-2">
+          <h3>Журнал событий системы</h3>
+          <ul class="journal-list" id="journalList"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- МОДАЛЬНОЕ ОКНО АВТОРИЗАЦИИ / РЕГИСТРАЦИИ -->
+  <div class="modal-backdrop hidden" id="authModal">
+    <div class="modal glass">
+      <button class="modal-close" id="closeAuth">✕</button>
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-auth-tab="client">Клиент</button>
+        <button class="modal-tab" data-auth-tab="staff">Сотрудник</button>
+      </div>
+
+      <!-- Клиент: вход/регистрация -->
+      <div class="auth-pane active" id="pane-client">
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-client-mode="login">Вход</button>
+          <button class="sub-tab" data-client-mode="register">Регистрация</button>
+        </div>
+
+        <form id="clientLoginForm" class="form-stack">
+          <input class="input" id="clLoginEmail" type="email" placeholder="Email" required />
+          <input class="input" id="clLoginPassword" type="password" placeholder="Пароль" required />
+          <button class="btn-primary" type="submit">Войти как клиент</button>
+        </form>
+
+        <form id="clientRegisterForm" class="form-stack hidden">
+          <input class="input" id="regFullName" placeholder="ФИО" required />
+          <input class="input" id="regPhone" placeholder="Телефон" required />
+          <input class="input" id="regEmail" type="email" placeholder="Email" required />
+          <input class="input" id="regAddress" placeholder="Адрес (станица, улица, дом)" />
+          <input class="input" id="regPassword" type="password" placeholder="Пароль" required />
+          <button class="btn-primary" type="submit">Зарегистрироваться</button>
+        </form>
+      </div>
+
+      <!-- Сотрудник: вход по логину/паролю -->
+      <div class="auth-pane" id="pane-staff">
+        <form id="staffLoginForm" class="form-stack">
+          <input class="input" id="stLogin" placeholder="Логин сотрудника" required />
+          <input class="input" id="stPassword" type="password" placeholder="Пароль" required />
+          <button class="btn-primary" type="submit">Войти в систему</button>
+        </form>
+        <p class="muted small">Доступ для мастеров, менеджеров и администраторов. Учётные данные выдаёт администратор сервиса.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО СОЗДАНИЯ ЗАКАЗА -->
+  <div class="modal-backdrop hidden" id="orderModal">
+    <div class="modal glass modal-wide">
+      <button class="modal-close" id="closeOrder">✕</button>
+      <h2>Новый заказ</h2>
+      <div class="sub-tabs">
+        <button class="sub-tab active" data-order-mode="catalog">Из каталога</button>
+        <button class="sub-tab" data-order-mode="custom">Своя услуга / проблема</button>
+      </div>
+
+      <form id="orderForm" class="form-stack">
+        <div id="catalogOrderFields">
+          <label class="label">Услуга</label>
+          <select class="input" id="ofService"></select>
+          <div class="two-col">
+            <div>
+              <label class="label">Количество</label>
+              <input class="input" id="ofQty" type="number" min="1" value="1" />
+            </div>
+            <div>
+              <label class="label">Адрес выполнения</label>
+              <input class="input" id="ofAddress" placeholder="Станица, улица, дом" />
+            </div>
+          </div>
+        </div>
+
+        <div id="customOrderFields" class="hidden">
+          <label class="label">Опишите проблему или нужную услугу</label>
+          <textarea class="input" id="ofProblem" rows="3" placeholder="Например: не включается системный блок, требуется диагностика..."></textarea>
+          <label class="label">Адрес выполнения</label>
+          <input class="input" id="ofCustomAddress" placeholder="Станица, улица, дом" />
+          <p class="muted small">Стоимость по индивидуальной заявке будет уточнена мастером после осмотра/связи.</p>
+        </div>
+
+        <label class="label">Комментарий</label>
+        <textarea class="input" id="ofComment" rows="2" placeholder="Удобное время, контактные детали"></textarea>
+
+        <div class="order-total-preview" id="orderTotalPreview"></div>
+        <button class="btn-primary" type="submit">Подтвердить заказ</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
