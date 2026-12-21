@@ -1,7 +1,7 @@
 /* =========================================================
-   Order Service FR — клиентская логика (полная исправленная версия)
+   Order Service FR — клиентская логика (обновлённая версия)
    Роли: client (по умолчанию), master, manager, admin
-   Хранение: localStorage + BroadcastChannel + Supabase (через cloud.js)
+   Хранение: localStorage + BroadcastChannel + Supabase (cloud.js)
    ========================================================= */
 
 const DB_KEY = 'order_service_fr_v2';
@@ -45,6 +45,11 @@ function nowStr() {
 
 function uid(prefix = '') {
   return prefix + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+}
+
+function generateOrderCode(nextNum) {
+  const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
+  return `OSFR-${nextNum}-${suffix}`;
 }
 
 function ruToEn(str) {
@@ -132,7 +137,6 @@ function createDefaultState() {
   };
 }
 
-/* Гарантирует наличие встроенных сотрудников и корректность их паролей */
 function ensureStaffAccounts() {
   if (!state) state = createDefaultState();
   if (!Array.isArray(state.users)) state.users = [];
@@ -200,7 +204,7 @@ function migrateLegacyIfNeeded(base) {
       const srv = base.services.find(x => x.id === mappedServiceId);
       base.orders.push({
         id: uid('ORD-'),
-        code: `OSFR-${base.nextOrderNumber++}-${Math.floor(Math.random() * 900 + 100)}`,
+        code: generateOrderCode(base.nextOrderNumber++),
         createdAt: o.date || nowStr(),
         clientId: 'legacy-client',
         clientName: o.client || 'Клиент (из прошлой версии)',
@@ -263,15 +267,24 @@ function saveState(broadcast = true) {
 
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    fetch('/api/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state)
-    }).catch(() => {});
+    if (typeof window.__osfrCloudSave === 'function') {
+      window.__osfrCloudSave(state);
+    } else {
+      fetch('/api/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state)
+      }).catch(() => {});
+    }
   }, 150);
 }
 
 async function tryLoadFromServer() {
+  if (typeof window.__osfrCloudLoad === 'function') {
+    try {
+      return await window.__osfrCloudLoad();
+    } catch {}
+  }
   try {
     const res = await fetch('/api/state', { cache: 'no-store' });
     if (!res.ok) return false;
@@ -315,7 +328,8 @@ function canUpdateStatus(order) {
   const role = getRole();
   if (role === 'admin' || role === 'manager') return true;
   if (role === 'master') {
-    return !order.masterId || order.masterId === currentUser.id || order.masterId === 'u-master';
+    // Мастер видит и может обрабатывать все заказы
+    return true;
   }
   return false;
 }
@@ -424,8 +438,10 @@ function getVisibleOrders() {
     return state.orders.filter(o => o.clientId === currentUser.id);
   }
   if (role === 'master') {
-    return state.orders.filter(o => !o.masterId || o.masterId === currentUser.id || o.masterId === 'u-master');
+    // Мастер видит все заказы
+    return [...state.orders];
   }
+  // Менеджер и администратор видят все заказы
   return [...state.orders];
 }
 
@@ -441,7 +457,7 @@ function renderOrders() {
   const role = getRole();
   const title = document.getElementById('ordersTitle');
   if (role === 'client') title.textContent = 'Мои заказы';
-  else if (role === 'master') title.textContent = 'Заказы мастера';
+  else if (role === 'master') title.textContent = 'Все заказы (мастер)';
   else title.textContent = 'Все заказы';
 
   const search = (document.getElementById('orderSearch')?.value || '').toLowerCase().trim();
@@ -542,10 +558,13 @@ function renderOrders() {
     sel.addEventListener('change', () => {
       const order = state.orders.find(o => o.id === sel.dataset.statusSelect);
       if (!order || !canUpdateStatus(order)) return;
+
+      // Если мастер берёт свободный заказ — закрепляем его за собой
       if (getRole() === 'master' && !order.masterId) {
         order.masterId = currentUser.id;
         order.masterName = currentUser.fullName;
       }
+
       order.status = sel.value;
       order.updatedAt = nowStr();
       logEvent(`Заказ ${order.code}: статус изменён на «${order.status}»`);
@@ -581,7 +600,6 @@ function renderOrders() {
       if (!order) return;
       if (!confirm(`Удалить заказ ${order.code}?`)) return;
       state.orders = state.orders.filter(o => o.id !== order.id);
-      if (window.osfrCloudDeleteOrder) window.osfrCloudDeleteOrder(order.id);
       logEvent(`Удалён заказ ${order.code}`);
       saveState();
       renderOrders();
@@ -675,7 +693,6 @@ function renderAdmin() {
     btn.addEventListener('click', () => {
       const id = Number(btn.dataset.delService);
       state.services = state.services.filter(s => s.id !== id);
-      if (window.osfrCloudDeleteService) window.osfrCloudDeleteService(id);
       logEvent(`Удалена услуга ID=${id}`);
       saveState();
       renderServices();
@@ -966,7 +983,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       order = {
         id: uid('ORD-'),
-        code: `OSFR-${state.nextOrderNumber++}-${Math.floor(Math.random() * 900 + 100)}`,
+        code: generateOrderCode(state.nextOrderNumber++),
         createdAt: nowStr(),
         clientId: currentUser.id,
         clientName: currentUser.fullName,
@@ -993,7 +1010,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       order = {
         id: uid('ORD-'),
-        code: `OSFR-${state.nextOrderNumber++}-${Math.floor(Math.random() * 900 + 100)}`,
+        code: generateOrderCode(state.nextOrderNumber++),
         createdAt: nowStr(),
         clientId: currentUser.id,
         clientName: currentUser.fullName,
@@ -1086,16 +1103,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('resetDemoBtn').addEventListener('click', () => {
-    if (!confirm('Сбросить локальные данные к демонстрационным? Облачные заказы будут загружены заново.')) return;
+    if (!confirm('Сбросить все данные к демонстрационным? Текущие заказы будут удалены.')) return;
     state = createDefaultState();
     ensureStaffAccounts();
-    logEvent('Выполнен локальный сброс к демонстрационным данным');
+    logEvent('Выполнен сброс к демонстрационным данным');
     saveState();
     renderAll();
     showToast('Сброс выполнен');
   });
 
-  // Синхронизация между вкладками/окнами
+  // Синхронизация между окнами
   if (channel) {
     channel.addEventListener('message', ev => {
       if (ev.data?.type === 'STATE_UPDATED' && ev.data.payload) {
@@ -1118,22 +1135,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       } catch {}
     }
   });
-
-  // Периодическая подтяжка с локального сервера, если он есть
-  setInterval(async () => {
-    if (suppressSync) return;
-    try {
-      const res = await fetch('/api/state', { cache: 'no-store' });
-      if (!res.ok) return;
-      const remote = await res.json();
-      if (remote && remote.version === 2 && JSON.stringify(remote) !== JSON.stringify(state)) {
-        state = remote;
-        ensureStaffAccounts();
-        localStorage.setItem(DB_KEY, JSON.stringify(state));
-        renderAll();
-      }
-    } catch {}
-  }, 5000);
 });
 
 function applyTheme(theme) {
