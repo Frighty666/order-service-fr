@@ -1,7 +1,7 @@
 /* =========================================================
-   Order Service FR — клиентская логика (обновлённая версия)
+   Order Service FR — клиентская логика (полная исправленная версия)
    Роли: client (по умолчанию), master, manager, admin
-   Хранение: localStorage + BroadcastChannel + опциональный /api/state
+   Хранение: localStorage + BroadcastChannel + Supabase (через cloud.js)
    ========================================================= */
 
 const DB_KEY = 'order_service_fr_v2';
@@ -163,7 +163,6 @@ function ensureStaffAccounts() {
       };
       state.users.push(existing);
     } else {
-      // Восстанавливаем логин и пароль встроенного сотрудника
       existing.login = preset.login;
       existing.password = preset.password;
       existing.role = preset.role;
@@ -201,7 +200,7 @@ function migrateLegacyIfNeeded(base) {
       const srv = base.services.find(x => x.id === mappedServiceId);
       base.orders.push({
         id: uid('ORD-'),
-        code: `OSFR-${base.nextOrderNumber++}`,
+        code: `OSFR-${base.nextOrderNumber++}-${Math.floor(Math.random() * 900 + 100)}`,
         createdAt: o.date || nowStr(),
         clientId: 'legacy-client',
         clientName: o.client || 'Клиент (из прошлой версии)',
@@ -582,6 +581,7 @@ function renderOrders() {
       if (!order) return;
       if (!confirm(`Удалить заказ ${order.code}?`)) return;
       state.orders = state.orders.filter(o => o.id !== order.id);
+      if (window.osfrCloudDeleteOrder) window.osfrCloudDeleteOrder(order.id);
       logEvent(`Удалён заказ ${order.code}`);
       saveState();
       renderOrders();
@@ -675,6 +675,7 @@ function renderAdmin() {
     btn.addEventListener('click', () => {
       const id = Number(btn.dataset.delService);
       state.services = state.services.filter(s => s.id !== id);
+      if (window.osfrCloudDeleteService) window.osfrCloudDeleteService(id);
       logEvent(`Удалена услуга ID=${id}`);
       saveState();
       renderServices();
@@ -830,7 +831,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const email = emailRaw.toLowerCase();
     const pass = document.getElementById('clLoginPassword').value.trim();
 
-    // Если ввели данные сотрудника во вкладке «Клиент» — переключаем на «Сотрудник»
     const staffPreset = STAFF_ACCOUNTS.find(a =>
       a.email.toLowerCase() === email ||
       a.login.toLowerCase() === email ||
@@ -872,7 +872,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       return showToast('Введите логин и пароль сотрудника');
     }
 
-    // Если введён клиентский email — подсказываем переключиться на клиента
     const clientByEmail = state.users.find(u =>
       u.role === 'client' && (u.email || '').toLowerCase() === loginRaw.trim().toLowerCase()
     );
@@ -967,7 +966,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       order = {
         id: uid('ORD-'),
-        code: `OSFR-${state.nextOrderNumber++}`,
+        code: `OSFR-${state.nextOrderNumber++}-${Math.floor(Math.random() * 900 + 100)}`,
         createdAt: nowStr(),
         clientId: currentUser.id,
         clientName: currentUser.fullName,
@@ -994,7 +993,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       order = {
         id: uid('ORD-'),
-        code: `OSFR-${state.nextOrderNumber++}`,
+        code: `OSFR-${state.nextOrderNumber++}-${Math.floor(Math.random() * 900 + 100)}`,
         createdAt: nowStr(),
         clientId: currentUser.id,
         clientName: currentUser.fullName,
@@ -1087,16 +1086,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('resetDemoBtn').addEventListener('click', () => {
-    if (!confirm('Сбросить все данные к демонстрационным? Текущие заказы будут удалены.')) return;
+    if (!confirm('Сбросить локальные данные к демонстрационным? Облачные заказы будут загружены заново.')) return;
     state = createDefaultState();
     ensureStaffAccounts();
-    logEvent('Выполнен сброс к демонстрационным данным');
+    logEvent('Выполнен локальный сброс к демонстрационным данным');
     saveState();
     renderAll();
     showToast('Сброс выполнен');
   });
 
-  // Синхронизация
+  // Синхронизация между вкладками/окнами
   if (channel) {
     channel.addEventListener('message', ev => {
       if (ev.data?.type === 'STATE_UPDATED' && ev.data.payload) {
@@ -1120,6 +1119,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // Периодическая подтяжка с локального сервера, если он есть
   setInterval(async () => {
     if (suppressSync) return;
     try {
@@ -1133,7 +1133,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderAll();
       }
     } catch {}
-  }, 4000);
+  }, 5000);
 });
 
 function applyTheme(theme) {

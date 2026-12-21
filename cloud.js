@@ -54,7 +54,7 @@
       clientPhone: r.client_phone || '',
       clientEmail: r.client_email || '',
       address: r.address || '',
-      serviceId: r.service_id !== null ? Number(r.service_id) : null,
+      serviceId: r.service_id !== null && r.service_id !== undefined ? Number(r.service_id) : null,
       serviceName: r.service_name || '',
       customProblem: r.custom_problem || '',
       qty: Number(r.qty) || 1,
@@ -78,39 +78,45 @@
         sb.from('settings').select('*')
       ]);
 
-      if (usersRes.error) throw usersRes.error;
-      if (servicesRes.error) throw servicesRes.error;
-      if (ordersRes.error) throw ordersRes.error;
-      if (settingsRes.error) throw settingsRes.error;
-
-      if (usersRes.data && usersRes.data.length) {
+      if (!usersRes.error && Array.isArray(usersRes.data) && usersRes.data.length) {
         state.users = usersRes.data.map(mapUserFromDb);
       }
-      if (servicesRes.data && servicesRes.data.length) {
+      if (!servicesRes.error && Array.isArray(servicesRes.data) && servicesRes.data.length) {
         state.services = servicesRes.data.map(mapServiceFromDb);
       }
-      if (ordersRes.data) {
+      if (!ordersRes.error && Array.isArray(ordersRes.data)) {
         state.orders = ordersRes.data.map(mapOrderFromDb);
       }
 
-      const settingsMap = {};
-      (settingsRes.data || []).forEach(row => {
-        settingsMap[row.key] = row.value;
+      if (!settingsRes.error && Array.isArray(settingsRes.data)) {
+        const settingsMap = {};
+        settingsRes.data.forEach(row => {
+          settingsMap[row.key] = row.value;
+        });
+
+        if (settingsMap.main) {
+          state.settings = Object.assign({}, state.settings, settingsMap.main);
+        }
+        if (settingsMap.meta) {
+          state.nextOrderNumber = settingsMap.meta.nextOrderNumber || state.nextOrderNumber || 1001;
+          state.nextServiceId = settingsMap.meta.nextServiceId || state.nextServiceId || 6;
+          state.nextUserId = settingsMap.meta.nextUserId || state.nextUserId || 4;
+        }
+        if (Array.isArray(settingsMap.journal)) {
+          state.journal = settingsMap.journal;
+        }
+      }
+
+      // Подстраховка от коллизии номеров заказов
+      let maxCodeNum = 1000;
+      (state.orders || []).forEach(o => {
+        const m = String(o.code || '').match(/OSFR-(\d+)/);
+        if (m) {
+          const n = Number(m[1]);
+          if (Number.isFinite(n) && n > maxCodeNum) maxCodeNum = n;
+        }
       });
-
-      if (settingsMap.main) {
-        state.settings = Object.assign({}, state.settings, settingsMap.main);
-      }
-
-      if (settingsMap.meta) {
-        state.nextOrderNumber = settingsMap.meta.nextOrderNumber || state.nextOrderNumber || 1001;
-        state.nextServiceId = settingsMap.meta.nextServiceId || state.nextServiceId || 6;
-        state.nextUserId = settingsMap.meta.nextUserId || state.nextUserId || 4;
-      }
-
-      if (Array.isArray(settingsMap.journal)) {
-        state.journal = settingsMap.journal;
-      }
+      state.nextOrderNumber = Math.max(state.nextOrderNumber || 1001, maxCodeNum + 1);
 
       if (typeof ensureStaffAccounts === 'function') ensureStaffAccounts();
       if (typeof applyTheme === 'function' && state.settings && state.settings.theme) {
@@ -120,7 +126,7 @@
 
       return true;
     } catch (err) {
-      console.warn('Не удалось загрузить данные из Supabase:', err);
+      console.warn('Ошибка pullFromCloud:', err);
       return false;
     }
   }
@@ -159,7 +165,7 @@
         client_phone: o.clientPhone || '',
         client_email: o.clientEmail || '',
         address: o.address || '',
-        service_id: (o.serviceId !== null && o.serviceId !== undefined) ? Number(o.serviceId) : null,
+        service_id: o.serviceId !== null && o.serviceId !== undefined ? Number(o.serviceId) : null,
         service_name: o.serviceName || '',
         custom_problem: o.customProblem || '',
         qty: Number(o.qty) || 1,
@@ -174,31 +180,16 @@
       }));
 
       if (usersPayload.length) {
-        await sb.from('users').upsert(usersPayload, { onConflict: 'id' });
+        const r = await sb.from('users').upsert(usersPayload, { onConflict: 'id' });
+        if (r.error) console.warn('users upsert:', r.error.message);
       }
       if (servicesPayload.length) {
-        await sb.from('services').upsert(servicesPayload, { onConflict: 'id' });
+        const r = await sb.from('services').upsert(servicesPayload, { onConflict: 'id' });
+        if (r.error) console.warn('services upsert:', r.error.message);
       }
       if (ordersPayload.length) {
-        await sb.from('orders').upsert(ordersPayload, { onConflict: 'id' });
-      }
-
-      const { data: remoteOrders } = await sb.from('orders').select('id');
-      if (remoteOrders) {
-        const localOrderIds = new Set((state.orders || []).map(o => o.id));
-        const toDeleteOrders = remoteOrders.map(r => r.id).filter(id => !localOrderIds.has(id));
-        for (const delId of toDeleteOrders) {
-          await sb.from('orders').delete().eq('id', delId);
-        }
-      }
-
-      const { data: remoteServices } = await sb.from('services').select('id');
-      if (remoteServices) {
-        const localServiceIds = new Set((state.services || []).map(s => Number(s.id)));
-        const toDeleteServices = remoteServices.map(r => Number(r.id)).filter(id => !localServiceIds.has(id));
-        for (const delId of toDeleteServices) {
-          await sb.from('services').delete().eq('id', delId);
-        }
+        const r = await sb.from('orders').upsert(ordersPayload, { onConflict: 'id' });
+        if (r.error) console.warn('orders upsert:', r.error.message);
       }
 
       await sb.from('settings').upsert([
@@ -221,11 +212,28 @@
         { key: 'journal', value: (state.journal || []).slice(0, 150) }
       ], { onConflict: 'key' });
     } catch (err) {
-      console.warn('Ошибка сохранения в Supabase:', err);
+      console.warn('Ошибка pushToCloud:', err);
     } finally {
       setTimeout(() => { isPushing = false; }, 400);
     }
   }
+
+  // Явное удаление из облака
+  window.osfrCloudDeleteOrder = async function (id) {
+    try {
+      await sb.from('orders').delete().eq('id', id);
+    } catch (e) {
+      console.warn('Ошибка удаления заказа из облака:', e);
+    }
+  };
+
+  window.osfrCloudDeleteService = async function (id) {
+    try {
+      await sb.from('services').delete().eq('id', Number(id));
+    } catch (e) {
+      console.warn('Ошибка удаления услуги из облака:', e);
+    }
+  };
 
   const originalSaveState = window.saveState;
 
@@ -242,7 +250,7 @@
       } catch (e) {}
     }
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(pushToCloud, 150);
+    pushTimer = setTimeout(pushToCloud, 200);
   };
 
   sb.channel('osfr-realtime')
@@ -251,12 +259,18 @@
       clearTimeout(reloadTimer);
       reloadTimer = setTimeout(async () => {
         await pullFromCloud();
-      }, 450);
+      }, 500);
     })
     .subscribe();
 
   setInterval(async () => {
     if (isPushing) return;
     await pullFromCloud();
-  }, 10000);
+  }, 5000);
+
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && !isPushing) {
+      await pullFromCloud();
+    }
+  });
 })();
