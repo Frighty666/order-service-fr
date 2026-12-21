@@ -1,4 +1,4 @@
 window.OSFR_CONFIG = {
-  SUPABASE_URL: 'https://nhaozcygddqlsqdaetjx.supabase.co/rest/v1/',
+  SUPABASE_URL: 'https://nhaozcygddqlsqdaetjx.supabase.co',
   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5oYW96Y3lnZGRxbHNxZGFldGp4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4MDc2ODAsImV4cCI6MjExMzM4MzY4MH0.mYMHMONiAXNtWBAmux67zbaIBHl0LECyymJIKOaR6mI'
 };
