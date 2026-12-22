@@ -777,8 +777,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const savedTheme = state.settings?.theme || 'dark';
   applyTheme(savedTheme);
 
-  await tryLoadFromServer();
-  renderAll();
+  await Promise.race([
+  tryLoadFromServer(),
+  new Promise(resolve => setTimeout(resolve, 1500))
+]);
+renderAll();
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
